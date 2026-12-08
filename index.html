@@ -3,21 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>베트남어 실시간 통역</title>
-<meta name="claude:search" content="베트남어 말을 듣고 문장마다 한국어로 실시간 통역해 큰 자막으로 띄우고, 한국어·영어 말은 그대로 기록하는 대화 통역 페이지. 녹음 버튼을 누르고 말하면 원문과 한국어 번역이 대화별로 저장되고, 새 대화를 시작하면 따로 기록된다. 어두운 극장 자막 화면과 노란 자막 글씨, 아래에 대화 기록 목록이 있다. 통역기, 자막기, 음성 번역기.">
+<title>회의 통역 자막</title>
+<meta name="description" content="녹음을 켜 두면 베트남어·한국어·영어를 자동으로 알아채고, 베트남어는 한국어로 실시간 통역해 자막과 대화 로그로 남기는 회의 통역기.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Be+Vietnam+Pro:wght@400;500&display=swap" rel="stylesheet">
 <style>
-/* VOICE: calm, quick, practical — a tool you hold up in a conversation
+/* VOICE: calm, quick, practical — left running through a whole meeting
    IDEA: a cinema subtitle screen; Korean appears as yellow subtitles
-   PICTURE: the subtitle stage itself, with a big record button
+   PICTURE: the subtitle stage with a live mic level, then the meeting log as a chat
    COLOUR and TYPE: night ink ground, subtitle yellow, record red; Noto Sans KR + Be Vietnam Pro
-   LAYOUT: stage on top, controls under it, then the saved transcript; sessions in a drawer */
+   LAYOUT: stage on top, one big record button, then the log; history and settings in a drawer */
 :root{color-scheme:light dark;--bg:light-dark(#f4f2ec,#0d1117);--ink:light-dark(#1a1d22,#e9e6df);--mute:light-dark(#6a6d72,#9097a1);--card:light-dark(#fff,#161b22);--line:light-dark(#dedad0,#262d36);--stage:#0b0e13;--sub:#ffd84d;--rec:#ff4d4d}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR","Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
-button,input{font:inherit}button{cursor:pointer}
+button,input,select{font:inherit}button{cursor:pointer}
 :focus-visible{outline:3px solid var(--sub);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -27,98 +26,107 @@ button,input{font:inherit}button{cursor:pointer}
 .top{display:flex;align-items:center;gap:10px;padding:12px max(4vw,14px);flex-wrap:wrap}
 .top h1{font-size:20px;margin:0;flex:1;font-weight:700}
 .chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:44px}
-.stage{background:var(--stage);color:#fff;margin:0 max(4vw,14px);border-radius:18px;min-height:clamp(260px,44vh,460px);display:flex;flex-direction:column;justify-content:flex-end;padding:clamp(18px,4vw,40px);position:relative;overflow:hidden}
-.stage .st{position:absolute;top:14px;left:18px;right:18px;display:flex;justify-content:space-between;font-size:13px;color:#9aa3ad}
+.stage{background:var(--stage);color:#fff;margin:0 max(4vw,14px);border-radius:18px;min-height:clamp(240px,40vh,440px);display:flex;flex-direction:column;justify-content:flex-end;padding:clamp(18px,4vw,40px);padding-top:48px;position:relative;overflow:hidden}
+.stage .st{position:absolute;top:14px;left:18px;right:18px;display:flex;justify-content:space-between;gap:10px;font-size:13px;color:#9aa3ad}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#555;margin-right:6px;vertical-align:1px}
 .on .dot{background:var(--rec);animation:pulse 1.2s infinite}
 @keyframes pulse{50%{opacity:.3}}
+#who{font-size:14px;color:#9aa3ad;margin-bottom:4px}
 #ko{font-size:var(--fs,clamp(26px,4.6vw,44px));line-height:1.3;font-weight:700;color:var(--sub);text-wrap:balance;text-shadow:0 2px 12px #000}
-#src{font-family:"Be Vietnam Pro","Noto Sans KR",sans-serif;font-size:17px;color:#c9d1d9;margin-top:10px}
-#live{font-family:"Be Vietnam Pro",sans-serif;font-size:15px;color:#7d8590;font-style:italic;margin-top:8px;min-height:1.5em}
-.hint{color:#7d8590;font-size:16px}
+#src{font-family:"Be Vietnam Pro","Noto Sans KR",sans-serif;font-size:17px;color:#c9d1d9;margin-top:8px}
+.meter{height:4px;background:#1f252d;border-radius:4px;margin-top:16px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:#3fb950;transition:width .08s}
+#live{font-size:14px;color:#7d8590;margin-top:6px;min-height:1.5em}
+.hint{color:#7d8590;font-size:17px;font-weight:400}
 </style>
 <header class="top">
-  <h1>실시간 통역 자막</h1>
+  <h1>회의 통역 자막</h1>
   <button class="chip" id="histBtn">기록 · 설정</button>
-  <button class="chip" id="newBtn">＋ 새 대화</button>
+  <button class="chip" id="newBtn">＋ 새 회의</button>
 </header>
 <section class="stage" id="stage" aria-live="polite">
   <div class="st"><span id="stTxt"><span class="dot"></span>대기 중</span><span id="sessName"></span></div>
-  <div id="ko"><span class="hint">말하는 사람의 언어를 고르고 녹음을 누르세요. 베트남어는 한국어 자막으로, 한국어·영어는 그대로 기록돼요.</span></div>
+  <div id="who"></div>
+  <div id="ko"><span class="hint">녹음을 켜 두기만 하면 돼요. 언어와 말하는 사람을 알아서 구분하고, 베트남어는 한국어로 통역합니다.</span></div>
   <div id="src"></div>
+  <div class="meter"><i id="lvl"></i></div>
   <div id="live"></div>
 </section>
 
 <style>
-.ctl{display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;padding:18px max(4vw,14px)}
-.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px}
-.seg button{border:0;background:none;color:var(--ink);padding:8px 16px;border-radius:999px;min-height:40px}
-.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-#mic{width:84px;height:84px;border-radius:50%;border:0;background:var(--rec);color:#fff;font-size:15px;font-weight:700;box-shadow:0 6px 20px rgba(255,77,77,.35)}
+.ctl{display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap;padding:18px max(4vw,14px) 10px}
+#mic{min-width:150px;height:64px;border-radius:999px;border:0;background:var(--rec);color:#fff;font-size:18px;font-weight:700;box-shadow:0 6px 20px rgba(255,77,77,.35);padding:0 26px}
 #mic.on{background:#1f2328;box-shadow:0 0 0 6px rgba(255,77,77,.35)}
-#mic:disabled{background:#8b8f95;box-shadow:none}
 .small{display:flex;gap:6px}
 .alert{max-width:760px;margin:0 auto 12px;padding:10px 14px;border-radius:12px;background:var(--rec);color:#fff;text-align:center;font-weight:500}
-.msg{text-align:center;color:var(--mute);font-size:14px;padding:0 16px;margin:-6px 0 8px}
-.type{display:flex;gap:8px;max-width:760px;margin:0 auto 6px;padding:0 max(4vw,14px)}
-.type input{flex:1;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:16px;min-height:44px}
+.msg{text-align:center;color:var(--mute);font-size:14px;padding:0 16px;margin:0 0 8px}
+.setup{max-width:620px;margin:8px auto 14px;padding:16px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
+.setup b{display:block;margin-bottom:4px}.setup p{margin:0 0 10px;font-size:14px;color:var(--mute)}
+.setup form{display:flex;gap:8px}
+.setup input,.set input{flex:1;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:16px;min-height:44px}
 </style>
 <section class="ctl">
-  <div class="seg" role="group" aria-label="말하는 언어">
-    <button data-l="vi" aria-pressed="true">Tiếng Việt</button>
-    <button data-l="ko" aria-pressed="false">한국어</button>
-    <button data-l="en" aria-pressed="false">English</button>
-  </div>
-  <button id="mic" aria-label="녹음 시작">녹음</button>
+  <button id="mic" aria-label="녹음 시작">● 통역 시작</button>
   <div class="small"><button class="chip" id="fsDown" aria-label="자막 작게">가−</button><button class="chip" id="fsUp" aria-label="자막 크게">가+</button></div>
 </section>
+<div class="setup" id="setup" hidden>
+  <b>처음 한 번만: OpenAI API 키 입력</b>
+  <p>언어 자동 인식(Whisper)과 번역에 쓰여요. 키는 이 브라우저에만 저장돼요. 비용은 회의 1시간에 약 0.4달러예요.</p>
+  <form id="setupForm"><input id="setupKey" type="password" placeholder="sk-..." autocomplete="off"><button class="chip">저장</button></form>
+</div>
 <p class="alert" id="alert" hidden></p>
-<p class="msg" id="msg">마이크 준비 중…</p>
-<form class="type" id="typeForm"><input id="typeIn" placeholder="직접 입력 (선택한 언어로 기록)" autocomplete="off"><button class="chip">번역</button></form>
+<p class="msg" id="msg"></p>
 
 <style>
-.log{max-width:860px;margin:0 auto;padding:16px max(4vw,14px) 60px}
-.logh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.log{max-width:860px;margin:0 auto;padding:10px max(4vw,14px) 60px}
+.logh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .logh h2{font-size:18px;margin:0;flex:1}
-.row{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:8px;max-width:86%;width:fit-content}
-.row.vi{border-radius:4px 14px 14px 14px;box-shadow:inset 3px 0 0 #e8b800}
-.row.me{margin-left:auto;border-radius:14px 4px 14px 14px;background:light-dark(#e6efe9,#16261d);border-color:light-dark(#c7dccf,#234032)}
-.row.me .m{justify-content:flex-end}
-.row .m{font-size:13px;color:var(--mute);display:flex;gap:8px}
-.row .s{font-family:"Be Vietnam Pro","Noto Sans KR",sans-serif;color:var(--mute)}
-.row .k{font-weight:500;font-size:17px}
+.grp{margin-bottom:12px;max-width:88%;width:fit-content}
+.grp.right{margin-left:auto}
+.grp .h{font-size:13px;color:var(--mute);display:flex;gap:8px;align-items:center;margin:0 4px 3px}
+.grp.right .h{justify-content:flex-end}
+.name{border:0;background:none;padding:2px 0;font-weight:700;color:var(--c,var(--ink));font-size:13px;min-height:28px}
+.name:hover{text-decoration:underline}
+.ren{font-size:14px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:10em}
+.bub{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--c,#999);border-radius:12px;padding:8px 14px}
+.grp.right .bub{border-left-width:1px;border-right:4px solid var(--c,#999);background:light-dark(#eef4f0,#14211a)}
+.ln{padding:4px 0}.ln+.ln{border-top:1px dashed var(--line)}
+.ln .s{font-family:"Be Vietnam Pro","Noto Sans KR",sans-serif;color:var(--mute);font-size:15px}
+.ln .k{font-weight:500;font-size:17px}
+.ln .t{font-size:11px;color:var(--mute);float:right;margin-left:8px}
+.pend{color:var(--mute);font-style:italic;text-align:center;font-size:14px;margin:6px 0 12px}
 .empty{color:var(--mute);text-align:center;padding:30px 0}
 </style>
 <section class="log">
-  <div class="logh"><h2 id="logTitle">이번 대화</h2><button class="chip" id="copyBtn">전체 복사</button><button class="chip" id="dlBtn">파일로 저장</button></div>
+  <div class="logh"><h2 id="logTitle">이번 회의</h2><button class="chip" id="copyBtn">전체 복사</button><button class="chip" id="dlBtn">파일로 저장</button></div>
   <div id="rows"><p class="empty">아직 기록이 없어요.</p></div>
 </section>
 
 <style>
 .drawer{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:9}
 .drawer.open{display:block}
-.panel{position:absolute;right:0;top:0;bottom:0;width:min(380px,92vw);background:var(--bg);padding:18px;overflow-y:auto;border-left:1px solid var(--line)}
+.panel{position:absolute;right:0;top:0;bottom:0;width:min(400px,94vw);background:var(--bg);padding:18px;overflow-y:auto;border-left:1px solid var(--line)}
 .panel h2{font-size:18px;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center}
 .sess{display:flex;gap:8px;align-items:stretch;margin-bottom:8px}
 .sess .open{flex:1;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--ink)}
 .sess .open b{display:block;font-size:15px}.sess .open span{font-size:13px;color:var(--mute);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sess .del{border:1px solid var(--line);background:var(--card);color:var(--mute);border-radius:12px;padding:0 10px;font-size:13px;min-width:52px}
 .sess .del.arm{background:var(--rec);color:#fff;border-color:var(--rec)}
-.set{display:grid;gap:6px;margin-bottom:12px;font-size:14px}.set select,.set input{padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:16px;min-height:44px}.set small{color:var(--mute)}.set[hidden]{display:none}
 .sess.cur .open{border-color:var(--sub);box-shadow:inset 4px 0 0 var(--sub)}
+.set{display:grid;gap:6px;margin-bottom:12px;font-size:14px}.set small{color:var(--mute)}
+.set textarea{padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:14px;line-height:1.5;resize:vertical}
 </style>
 <div class="drawer" id="drawer"><div class="panel">
-  <h2>대화 기록 <button class="chip" id="closeD">닫기</button></h2>
-  <p class="msg" id="storeNote" style="text-align:left;margin:0 0 10px"></p>
+  <h2>지난 회의 <button class="chip" id="closeD">닫기</button></h2>
+  <p class="msg" style="text-align:left;margin:0 0 10px">기록은 이 기기의 이 브라우저에만 저장돼요. 다른 기기로 옮기려면 파일로 저장하세요.</p>
   <div id="sessList"><p class="empty">불러오는 중…</p></div>
-  <h2 style="margin-top:22px">번역 설정</h2>
-  <label class="set">번역 엔진
-    <select id="eng"><option value="google">Google 번역 (무료, 키 필요 없음)</option><option value="claude">Claude API (문맥 반영, 더 자연스러움)</option></select>
-  </label>
-  <label class="set" id="keyRow">Anthropic API 키
-    <input id="apiKey" type="password" placeholder="sk-ant-..." autocomplete="off">
-    <small>키는 이 브라우저에만 저장되고 Anthropic으로만 전송돼요.</small>
-  </label>
+  <h2 style="margin-top:22px">설정</h2>
+  <label class="set">OpenAI API 키<input id="apiKey" type="password" placeholder="sk-..." autocomplete="off"><small>이 브라우저에만 저장되고 OpenAI로만 전송돼요.</small></label>
+  <label class="set">음성 인식 모델<input id="sttModel" autocomplete="off"></label>
+  <label class="set">번역 모델<input id="trModel" autocomplete="off"></label>
+  <label class="set">말 끊김 감지 (초)<input id="gap" type="number" min="0.3" max="3" step="0.1"><small>이만큼 조용하면 한 문장으로 끊어서 통역해요. 짧을수록 빠르고, 길수록 문장이 덜 잘려요.</small></label>
+  <label class="set">업계 용어집 (베트남어 = 한국어)<textarea id="gloss" rows="12"></textarea><small>축산 사료 회사 용어가 기본으로 들어 있어요. 한 줄에 하나씩 추가·수정하면 인식과 번역에 바로 반영돼요. 지명은 '지명'이라고 적어 두면 번역하지 않아요.</small><button class="chip" id="glossReset" type="button" style="justify-self:start">기본 용어집으로 되돌리기</button></label>
+  <label class="set">화자 구분 민감도<input id="sens" type="range" min="0.06" max="0.3" step="0.01"><small>왼쪽으로 갈수록 목소리를 더 잘게 나눠요.</small></label>
 </div></div>
 
 <script>
@@ -128,209 +136,310 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const pad=n=>String(n).padStart(2,'0');
 const fmtT=ms=>{const d=new Date(ms);return pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())};
 const fmtD=ms=>{const d=new Date(ms);return d.getFullYear()+'.'+pad(d.getMonth()+1)+'.'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
-const LN={vi:'베트남어',en:'영어',ko:'한국어'};
+const LN={vi:'베트남어',ko:'한국어',en:'영어'};
+const WL={vietnamese:'vi',korean:'ko',english:'en',vi:'vi',ko:'ko',en:'en'};
+const TAG={vi:'VN',ko:'KR',en:'EN'};
+const VI_CH=/[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i;
+function langOf(text,hint){
+  const hang=(text.match(/[\uac00-\ud7a3]/g)||[]).length,letters=(text.match(/[\p{L}]/gu)||[]).length||1;
+  if(hang/letters>0.4)return 'ko';
+  const words=text.split(/\s+/).filter(Boolean),viw=words.filter(w=>VI_CH.test(w)).length;
+  if(viw>=1&&viw/words.length>0.12)return 'vi';
+  if(hint==='vi'&&viw>0)return 'vi';
+  if(/^[\x00-\x7F’‘“”]+$/.test(text))return hint==='vi'?'vi':'en';
+  return 'vi';
+}
+const glossTerms=()=>cfg.gloss.split('\n').map(x=>x.split('=')[0]).join(', ').replace(/\s+/g,' ').slice(0,600);
+const COLORS=['#e8a400','#2f81f7','#d6409f','#1f9d55','#8250df','#e5534b','#0aa5a5','#9a6700'];
 
-let lang='vi', db=null, uid=null;
-let sess=null, lines=[], viewing=false, buf='', timer=null, listening=false;
+/* ---------- settings ---------- */
+const CFG_K='vk_interp_cfg2';
+const DEF_GLOSS="cám, thức ăn chăn nuôi = 사료\ncám gà = 닭 사료(양계 사료)\ncám heo = 돼지 사료(양돈 사료)\ncám hỗn hợp = 배합사료\ncám đậm đặc = 농축사료\ncám viên / cám bột = 펠렛 사료 / 가루 사료\npremix = 프리믹스\nnguyên liệu (bắp, đậu nành, khô dầu) = 원료(옥수수, 대두박)\nheo nái = 모돈\nheo thịt = 비육돈\nheo con = 자돈\nheo cai sữa = 이유자돈\nheo đực giống = 종모돈\ngà thịt = 육계\ngà đẻ = 산란계\ngà ta, gà màu = 토종닭(유색계)\nvịt = 오리\nbò = 소\nthủy sản, tôm, cá = 수산(새우, 어류)\nđại lý = 대리점\nđại lý cấp 1 / cấp 2 = 1차 / 2차 대리점\ntrang trại, trại = 농장\ngia trại = 소규모 농장\nnông hộ = 농가\ntổng đàn, đầu con = 사육두수, 두수\ncon giống = 종축(병아리·자돈)\nnhập chuồng, thả nuôi = 입식\nxuất chuồng = 출하\ntăng trọng = 증체\nFCR, hệ số chuyển hóa thức ăn = 사료요구율(FCR)\nADG = 일당증체량(ADG)\nchết, hao hụt, tỷ lệ chết = 폐사, 폐사율\ndịch tả heo châu Phi, ASF = 아프리카돼지열병(ASF)\ndịch bệnh = 질병\nthuốc thú y = 동물약품\nnhân viên kỹ thuật = 기술 담당\nchiết khấu = 리베이트(할인)\ncông nợ = 외상 채권(미수금)\nsản lượng = 판매 물량\ntấn / bao = 톤 / 포대\nChợ Gạo = 쩌가오(띠엔장성 지명, '쌀시장' 아님)\nGiồng Trôm = 종쫌(벤째성 지명)";
+let cfg={key:'',stt:'gpt-4o-transcribe',tr:'gpt-4o-mini',gap:0.7,sens:0.14,gloss:DEF_GLOSS};
+try{cfg={...cfg,...JSON.parse(localStorage.getItem(CFG_K)||'{}')}}catch(e){}
+const saveCfg=()=>{try{localStorage.setItem(CFG_K,JSON.stringify(cfg))}catch(e){}};
 
-/* ---------- storage: claude db (synced) or this browser ---------- */
-const LS='vk_interp_v1';
+/* ---------- storage (this browser) ---------- */
+const LS='vk_interp_v2';
 const lsGet=()=>{try{return JSON.parse(localStorage.getItem(LS))||{}}catch(e){return {}}};
-const lsPut=o=>{try{localStorage.setItem(LS,JSON.stringify(o))}catch(e){}};
-const withTimeout=(p,ms=10000)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),ms))]);
+const lsPut=o=>{try{localStorage.setItem(LS,JSON.stringify(o))}catch(e){alert2('저장 공간이 가득 찼어요. 지난 회의를 파일로 저장하고 지워 주세요.')}};
 const store={
-  async list(){
-    if(db){const q=await withTimeout(db.collection('data/users/'+uid).orderBy('started','desc').limit(200).get());return q.docs.map(d=>({...d.data(),sid:d.data().sid||d.id}))}
-    return Object.values(lsGet()).map(s=>s.meta).sort((a,b)=>b.started-a.started);
-  },
-  async lines(sid){
-    if(db){const q=await withTimeout(db.collection('data/users/'+uid+'/'+sid+'/lines').orderBy('i').get());return q.docs.map(d=>({...d.data()}))}
-    return (lsGet()[sid]?.lines)||[];
-  },
-  async saveMeta(m){
-    if(db) return db.doc('data/users/'+uid+'/'+m.sid).set({...m});
-    const o=lsGet();o[m.sid]=o[m.sid]||{lines:[]};o[m.sid].meta=m;lsPut(o);
-  },
-  async saveLine(sid,l){
-    const rec={id:l.id,i:l.i,at:l.at,lang:l.lang,src:l.src,ko:l.ko||''};
-    if(db) return db.doc('data/users/'+uid+'/'+sid+'/lines/'+l.id).set(rec);
+  list(){return Object.values(lsGet()).map(s=>s.meta).filter(Boolean).sort((a,b)=>b.started-a.started)},
+  lines(sid){return (lsGet()[sid]?.lines)||[]},
+  saveMeta(m){const o=lsGet();o[m.sid]=o[m.sid]||{lines:[]};o[m.sid].meta=m;lsPut(o)},
+  saveLine(sid,l){
+    if(l.drop)return;
+    const rec={id:l.id,i:l.i,at:l.at,lang:l.lang,src:l.src,ko:l.ko||'',spk:l.spk};
     const o=lsGet();o[sid]=o[sid]||{lines:[]};const a=o[sid].lines;const k=a.findIndex(x=>x.id===l.id);k<0?a.push(rec):a[k]=rec;lsPut(o);
   },
-  async del(sid){
-    if(db){const q=await db.collection('data/users/'+uid+'/'+sid+'/lines').get();for(const d of q.docs)await db.doc('data/users/'+uid+'/'+sid+'/lines/'+d.id).delete();return db.doc('data/users/'+uid+'/'+sid).delete()}
-    const o=lsGet();delete o[sid];lsPut(o);
-  }
+  delLine(sid,id){const o=lsGet();if(o[sid]){o[sid].lines=o[sid].lines.filter(x=>x.id!==id);lsPut(o)}},
+  del(sid){const o=lsGet();delete o[sid];lsPut(o)}
 };
+
+let sess=null,lines=[],viewing=false,listening=false;
+const msg=t=>$('#msg').textContent=t;
+function alert2(t){if(!t){$('#alert').hidden=true;return}$('#alert').textContent='⚠ '+t;$('#alert').hidden=false}
+const spkOf=id=>(sess?.speakers||[]).find(s=>s.id===id);
 
 /* ---------- rendering ---------- */
 function setSub(l){
-  if(!l){$('#ko').innerHTML='<span class="hint">말하는 사람의 언어를 고르고 녹음을 누르세요. 베트남어는 한국어 자막으로, 한국어·영어는 그대로 기록돼요.</span>';$('#src').textContent='';return}
-  if(l.lang==='vi'){$('#ko').style.color='';$('#ko').textContent=l.ko||'번역 중…';$('#src').textContent='🇻🇳 '+l.src}
-  else{$('#ko').style.color='#fff';$('#ko').textContent=l.src;$('#src').textContent=LN[l.lang]+' (원문 그대로)'}
+  if(!l){$('#who').textContent='';$('#ko').innerHTML='<span class="hint">녹음을 켜 두기만 하면 돼요. 언어와 말하는 사람을 알아서 구분하고, 베트남어는 한국어로 통역합니다.</span>';$('#src').textContent='';return}
+  const sp=spkOf(l.spk);$('#who').textContent=(sp?sp.name:'')+' · '+(LN[l.lang]||l.lang);
+  if(l.lang==='ko'||l.lang==='en'){$('#ko').style.color='#fff';$('#ko').textContent=l.src;$('#src').textContent=''}
+  else{$('#ko').style.color='';$('#ko').textContent=l.ko||'통역 중…';$('#src').textContent=l.src}
 }
-function rowHTML(l){
-  if(l.lang!=='vi')return `<div class="row me" id="r_${esc(l.id)}"><div class="m"><span>${esc(LN[l.lang]||l.lang)}</span><span>${fmtT(l.at)}</span></div><div class="k">${esc(l.src)}</div></div>`;
-  return `<div class="row vi" id="r_${esc(l.id)}"><div class="m"><span>🇻🇳 베트남어</span><span>${fmtT(l.at)}</span></div><div class="s">${esc(l.src)}</div><div class="k">${esc(l.ko||'번역 중…')}</div></div>`}
-function renderRows(){
-  $('#rows').innerHTML=lines.length?lines.map(rowHTML).join(''):'<p class="empty">아직 기록이 없어요.</p>';
-  $('#logTitle').textContent=viewing?'지난 대화 · '+(sess?fmtD(sess.started):''):'이번 대화';
-  $('#sessName').textContent=sess?(viewing?'지난 대화 보기 · ':'')+fmtD(sess.started):'새 대화';
-}
-function updRow(l){const r=document.getElementById('r_'+l.id);if(r&&l.lang==='vi')r.querySelector('.k').textContent=l.ko||'번역 중…';if(lines[lines.length-1]===l)setSub(l)}
-function setState(on){listening=on;$('#mic').classList.toggle('on',on);$('#stage').classList.toggle('on',on);$('#mic').textContent=on?'정지':'녹음';$('#mic').setAttribute('aria-label',on?'녹음 정지':'녹음 시작');$('#stTxt').innerHTML='<span class="dot"></span>'+(on?'듣는 중 · '+LN[lang]:'대기 중')}
-const msg=t=>$('#msg').textContent=t;
-
-/* ---------- new / open sessions ---------- */
-function newSession(){flush();sess=null;lines=[];viewing=false;setSub(null);$('#live').textContent='';renderRows()}
-async function openSession(m){
-  flush();sess=m;viewing=true;lines=[];renderRows();$('#rows').innerHTML='<p class="empty">불러오는 중…</p>';
-  try{lines=await store.lines(m.sid)}catch(e){msg('기록을 불러오지 못했어요.')}
-  renderRows();setSub(lines[lines.length-1]);closeDrawer();
-}
-
-/* ---------- adding a sentence + translating ---------- */
-function addLine(src){
-  src=src.trim();if(!src)return;
-  if(viewing){sess=null;lines=[];viewing=false}
-  const now=Date.now();
-  if(!sess){sess={sid:'s'+now,started:now,updated:now,count:0,preview:''};store.saveMeta(sess).catch(()=>{})}
-  const l={id:'l'+now+Math.random().toString(36).slice(2,6),i:lines.length,at:now,lang,src,ko:''};
-  lines.push(l);renderRows();setSub(l);
-  document.getElementById('r_'+l.id)?.scrollIntoView({block:'nearest'});
-  store.saveLine(sess.sid,l).catch(()=>{});
-  if(lang==='vi')translate(l,sess);
-  else{sess.updated=now;sess.count=lines.length;if(!sess.preview)sess.preview=src.slice(0,60);store.saveMeta(sess).catch(()=>{})}
-}
-const CFG_K='vk_interp_cfg';
-let cfg={engine:'google',key:''};try{cfg={...cfg,...JSON.parse(localStorage.getItem(CFG_K)||'{}')}}catch(e){}
-const saveCfg=()=>{try{localStorage.setItem(CFG_K,JSON.stringify(cfg))}catch(e){}};
-async function viaGoogle(text){
-  const r=await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=vi&tl=ko&dt=t&q='+encodeURIComponent(text));
-  if(!r.ok)throw new Error('http '+r.status);
-  const j=await r.json();return (j[0]||[]).map(x=>x[0]).join('');
-}
-async function viaClaude(l,onText){
-  const ctx=lines.filter(x=>x!==l&&x.i<l.i).slice(-6).map(x=>(x.lang==='vi'?'Vietnamese speaker: ':'Korean side ('+x.lang+'): ')+x.src).join('\n')||'(none)';
-  const prompt=`You are a live interpreter making Korean subtitles for a meeting between a Korean side (speaking Korean or English) and a Vietnamese speaker. The text below is a speech-recognition transcript of what the Vietnamese speaker just said (it may contain some English words). Translate it into natural, spoken Korean that makes sense in this conversation. Fix obvious recognition mistakes using context. Output ONLY the Korean translation — no quotes, notes, romanization or original text.
-
-Earlier lines of the conversation, for context only (do not translate them):
-${ctx}
-
-Translate this:
-${l.src}`;
-  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':cfg.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:'claude-haiku-5-5',max_tokens:600,messages:[{role:'user',content:prompt}]})});
-  if(!r.ok)throw new Error('http '+r.status);
-  const j=await r.json();return (j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('').trim();
-}
-async function translate(l,s,retry=0){
-  try{
-    l.ko=(cfg.engine==='claude'&&cfg.key)?await viaClaude(l):await viaGoogle(l.src);
-    if(!l.ko)throw new Error('empty');
-  }catch(e){
-    if(retry<1){setTimeout(()=>translate(l,s,1),2500);return}
-    l.ko='(번역 실패 — 원문은 저장됨)';
+let raf=0;
+function renderRows(){cancelAnimationFrame(raf);raf=requestAnimationFrame(doRender)}
+function doRender(){
+  const el=document.scrollingElement,atBottom=el.scrollHeight-el.scrollTop-innerHeight<200;
+  $('#logTitle').textContent=viewing?'지난 회의 · '+(sess?fmtD(sess.started):''):'이번 회의';
+  $('#sessName').textContent=sess?(viewing?'지난 회의 · ':'')+fmtD(sess.started):'새 회의';
+  if(!lines.length){$('#rows').innerHTML='<p class="empty">아직 기록이 없어요.</p>';return}
+  let h='',cur=null,prev=null;
+  const close=()=>{if(cur!==null)h+='</div></div>';cur=null};
+  for(const l of lines){
+    if(l.drop)continue;
+    if(l.pending){close();h+=`<p class="pend">🎙 ${l.failed?esc(l.failed):'인식 중…'}</p>`;prev=null;continue}
+    const sp=spkOf(l.spk)||{name:'화자',color:'#999'};
+    const right=l.lang==='ko'||l.lang==='en';
+    if(!(cur===l.spk&&prev&&l.at-prev.at<90000)){
+      close();cur=l.spk;
+      h+=`<div class="grp${right?' right':''}" style="--c:${esc(sp.color)}"><div class="h"><button class="name" data-spk="${esc(l.spk)}" title="이름 바꾸기">${esc(sp.name)}</button><span>${fmtT(l.at)}</span></div><div class="bub">`;
+    }
+    h+= right?`<div class="ln"><span class="t">${fmtT(l.at).slice(0,5)}</span><div class="k">${esc(l.src)}</div></div>`
+             :`<div class="ln"><span class="t">${fmtT(l.at).slice(0,5)}</span><div class="s">${esc(l.src)}</div><div class="k">${esc(l.ko||'통역 중…')}</div></div>`;
+    prev=l;
   }
-  updRow(l);
-  store.saveLine(s.sid,l).catch(()=>{});
-  s.updated=Date.now();s.count=lines.length;if(!s.preview)s.preview=l.ko.slice(0,60);
-  store.saveMeta(s).catch(()=>{});
+  close();
+  $('#rows').innerHTML=h;
+  if(atBottom&&!viewing)el.scrollTop=el.scrollHeight;
+}
+// rename speaker inline
+$('#rows').addEventListener('click',e=>{
+  const b=e.target.closest('.name');if(!b||!sess)return;
+  const sp=spkOf(b.dataset.spk);if(!sp)return;
+  const inp=document.createElement('input');inp.className='ren';inp.value=sp.name;b.replaceWith(inp);inp.focus();inp.select();
+  const done=ok=>{if(ok&&inp.value.trim()){sp.name=inp.value.trim().slice(0,30);store.saveMeta(sess)}renderRows();setSub(lines.filter(x=>!x.pending&&!x.drop).pop())};
+  inp.addEventListener('keydown',ev=>{if(ev.key==='Enter')done(true);if(ev.key==='Escape')done(false)});
+  inp.addEventListener('blur',()=>done(true));
+});
+function setState(on){
+  listening=on;$('#mic').classList.toggle('on',on);$('#stage').classList.toggle('on',on);
+  $('#mic').textContent=on?'■ 통역 멈춤':'● 통역 시작';$('#mic').setAttribute('aria-label',on?'통역 멈춤':'통역 시작');
+  $('#stTxt').innerHTML='<span class="dot"></span>'+(on?'듣는 중 · 자동 언어 인식':'대기 중');
+  if(!on){$('#lvl').style.width='0';$('#live').textContent=''}
 }
 
-/* ---------- sentence splitting ---------- */
-function flush(){clearTimeout(timer);timer=null;const t=buf;buf='';if(t.trim())addLine(t)}
-function schedule(){
-  clearTimeout(timer);
-  if(/[.?!…]["”']?\s*$/.test(buf.trim())||buf.length>180){flush();return}
-  timer=setTimeout(flush,1500);
+/* ---------- sessions ---------- */
+function ensureSession(){
+  if(viewing){sess=null;lines=[];viewing=false}
+  if(!sess){const now=Date.now();sess={sid:'s'+now,started:now,updated:now,count:0,preview:'',speakers:[]};store.saveMeta(sess)}
+  return sess;
+}
+function newSession(){sess=null;lines=[];viewing=false;setSub(null);renderRows()}
+function openSession(m){
+  sess={speakers:[],...m};viewing=true;lines=store.lines(m.sid);renderRows();setSub(lines[lines.length-1]);closeDrawer();
+}
+
+/* ---------- audio capture + voice activity ---------- */
+const SR16=16000;
+let ac=null,stream=null,proc=null,srcNode=null;
+let pre=[],frames=[],inSeg=false,segStart=0,lastVoice=0,voicedN=0,noise=0.004;
+function downsample(x,rate){
+  if(rate===SR16)return new Float32Array(x);
+  const r=rate/SR16,n=Math.floor(x.length/r),o=new Float32Array(n);
+  for(let i=0;i<n;i++){const a=Math.floor(i*r),b=Math.min(x.length,Math.floor((i+1)*r));let s=0;for(let k=a;k<b;k++)s+=x[k];o[i]=s/Math.max(1,b-a)}
+  return o;
+}
+function onFrame(f){
+  let s=0;for(let i=0;i<f.length;i++)s+=f[i]*f[i];const rms=Math.sqrt(s/f.length);
+  const now=performance.now(),thr=Math.max(0.01,noise*3.2),voice=rms>thr;
+  if(!voice&&!inSeg)noise=Math.max(0.002,noise*0.97+rms*0.03);
+  $('#lvl').style.width=Math.min(100,rms*600)+'%';
+  if(!inSeg){
+    pre.push(f);if(pre.length>4)pre.shift();
+    if(voice){inSeg=true;frames=pre;pre=[];segStart=now;lastVoice=now;voicedN=1;$('#live').textContent='🗣 말하는 중…'}
+    return;
+  }
+  frames.push(f);if(voice){voicedN++;lastVoice=now}
+  const dur=now-segStart,sil=now-lastVoice;
+  if((sil>cfg.gap*1000&&dur>800)||dur>15000)endSeg();
+}
+function endSeg(){
+  inSeg=false;$('#live').textContent=listening?'듣는 중…':'';
+  const fr=frames;frames=[];
+  if(voicedN<4)return;
+  let n=0;for(const f of fr)n+=f.length;const pcm=new Float32Array(n);let o=0;for(const f of fr){pcm.set(f,o);o+=f.length}
+  handleSegment(pcm,Date.now()-Math.round(n/SR16*1000));
+}
+async function startMic(){
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  ac=new (window.AudioContext||window.webkitAudioContext)();await ac.resume();
+  srcNode=ac.createMediaStreamSource(stream);
+  proc=ac.createScriptProcessor(4096,1,1);
+  proc.onaudioprocess=e=>{const x=e.inputBuffer.getChannelData(0);e.outputBuffer.getChannelData(0).fill(0);if(listening)onFrame(downsample(x,ac.sampleRate))};
+  srcNode.connect(proc);proc.connect(ac.destination);
+  stream.getAudioTracks()[0].addEventListener('ended',()=>{if(listening){stopMic();alert2('마이크 연결이 끊겼어요. 통역 시작을 다시 눌러 주세요.')}});
+}
+function stopMic(){
+  if(inSeg)endSeg();
+  try{proc&&proc.disconnect();srcNode&&srcNode.disconnect()}catch(e){}
+  try{stream&&stream.getTracks().forEach(t=>t.stop())}catch(e){}
+  try{ac&&ac.close()}catch(e){}
+  ac=stream=proc=srcNode=null;setState(false);releaseAwake();
+}
+function toWav(pcm){
+  const b=new ArrayBuffer(44+pcm.length*2),v=new DataView(b);
+  const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+  w(0,'RIFF');v.setUint32(4,36+pcm.length*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,SR16,true);v.setUint32(28,SR16*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,pcm.length*2,true);
+  for(let i=0;i<pcm.length;i++){const s=Math.max(-1,Math.min(1,pcm[i]));v.setInt16(44+i*2,s<0?s*0x8000:s*0x7fff,true)}
+  return new Blob([b],{type:'audio/wav'});
+}
+
+/* ---------- voice fingerprint (pitch) for speaker change ---------- */
+function pitchOf(pcm){
+  const W=512,H=320,ps=[];
+  for(let st=0;st+W<pcm.length;st+=H){
+    let e=0;for(let i=0;i<W;i++)e+=pcm[st+i]*pcm[st+i];if(Math.sqrt(e/W)<0.015)continue;
+    let best=0,lag=0;
+    for(let L=40;L<=230;L++){let c=0;for(let i=0;i<W-L;i++)c+=pcm[st+i]*pcm[st+i+L];c/=e;if(c>best){best=c;lag=L}}
+    if(best>0.45)ps.push(SR16/lag);
+  }
+  if(ps.length<3)return null;
+  ps.sort((a,b)=>a-b);return Math.log(ps[ps.length>>1]);
+}
+function assignSpeaker(s,lang,lp,prevLine){
+  const group=s.speakers.filter(x=>x.lang===lang);
+  let best=null,d=1e9;
+  if(lp!=null)for(const x of group){if(x.p==null)continue;const dd=Math.abs(x.p-lp);if(dd<d){d=dd;best=x}}
+  if(best&&d<cfg.sens){best.p=(best.p*Math.min(best.n,8)+lp)/(Math.min(best.n,8)+1);best.n++;return best.id}
+  if(lp==null){
+    if(prevLine&&spkOf(prevLine.spk)?.lang===lang)return prevLine.spk;
+    if(group.length)return group[group.length-1].id;
+  }
+  const id='p'+(s.speakers.length+1);
+  s.speakers.push({id,lang,p:lp,n:1,name:TAG[lang]+' 화자 '+(group.length+1),color:COLORS[s.speakers.length%COLORS.length]});
+  store.saveMeta(s);return id;
+}
+
+/* ---------- OpenAI calls ---------- */
+const HALLU=/^(thank you( for watching)?|thanks for watching|subscribe|구독과 좋아요|시청해 주셔서 감사합니다|MBC 뉴스|cảm ơn các bạn đã (theo dõi|xem)|hãy subscribe|\.+|…)[\s.!]*$/i;
+async function api(path,opts){
+  const r=await fetch('https://api.openai.com/v1/'+path,{...opts,headers:{...(opts.headers||{}),Authorization:'Bearer '+cfg.key}});
+  if(!r.ok){let m='';try{m=(await r.json()).error?.message||''}catch(e){}const err=new Error(m||('HTTP '+r.status));err.status=r.status;throw err}
+  return r.json();
+}
+async function transcribe(pcm){
+  const whisper=/whisper/i.test(cfg.stt);
+  const fd=new FormData();
+  fd.append('file',toWav(pcm),'seg.wav');fd.append('model',cfg.stt);
+  fd.append('response_format',whisper?'verbose_json':'json');
+  fd.append('prompt','Cuộc họp công ty thức ăn chăn nuôi giữa người Việt Nam và người Hàn Quốc, có xen tiếng Anh. 한국-베트남 축산 사료 회사 회의. Thuật ngữ: '+glossTerms());
+  let j;
+  try{j=await api('audio/transcriptions',{method:'POST',body:fd})}
+  catch(e){if(!whisper&&(e.status===400||e.status===404)&&/model/i.test(e.message)){cfg.stt='whisper-1';saveCfg();$('#sttModel').value=cfg.stt;return transcribe(pcm)}throw e}
+  const segs=j.segments||[];
+  const silent=segs.length&&segs.every(s=>s.no_speech_prob>0.6&&s.avg_logprob<-0.8);
+  const text=(j.text||'').trim();
+  if(!text||silent||HALLU.test(text)||text.startsWith('Cuộc họp công ty thức ăn'))return null;
+  const hint=WL[(j.language||'').toLowerCase()];
+  return {text,lang:langOf(text,hint)};
+}
+async function translate(l,s){
+  const ctx=lines.filter(x=>!x.pending&&!x.drop&&x.i<l.i).slice(-8).map(x=>(spkOf(x.spk)?.name||'?')+' ('+(LN[x.lang]||x.lang)+'): '+x.src).join('\n')||'(none)';
+  const j=await api('chat/completions',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({model:cfg.tr,temperature:0.2,messages:[
+    {role:'system',content:'You are a professional live interpreter at a Korean animal-feed (livestock feed) company in Vietnam. Participants are Korean staff and Vietnamese sales staff, dealers (đại lý) and farmers; topics are feed sales, dealers, pigs, poultry, farms, prices and targets. Translate the given utterance into natural, spoken Korean as an industry insider would say it, using the glossary terms exactly. The speaker often mixes Vietnamese with English words (e.g. target, KPI, every, sales): understand the mix and translate the whole meaning into Korean. Vietnamese place names (provinces, districts, markets) are proper nouns: transliterate them, never translate their meaning. The text comes from speech recognition and may contain misheard words: use the conversation context and the glossary to infer the intended word. If a part is truly unintelligible, translate what you can and mark that part with (?). Output ONLY the Korean translation, nothing else.\n\nGlossary (Vietnamese = Korean):\n'+cfg.gloss},
+    {role:'user',content:'Conversation so far (context only):\n'+ctx+'\n\nTranslate this utterance by '+(spkOf(l.spk)?.name||'speaker')+':\n'+l.src}
+  ]})});
+  return (j.choices?.[0]?.message?.content||'').trim();
+}
+
+/* ---------- pipeline: segment -> text -> speaker -> translation ---------- */
+async function handleSegment(pcm,at){
+  const s=ensureSession();
+  const l={id:'l'+Date.now()+Math.random().toString(36).slice(2,6),i:lines.length,at,pending:true};
+  lines.push(l);renderRows();
+  const lp=pitchOf(pcm);
+  let r;
+  try{r=await transcribe(pcm)}catch(e){
+    if(e.status===401){alert2('API 키가 올바르지 않아요. 기록 · 설정에서 확인해 주세요.');stopMic()}
+    else if(e.status===429)alert2('OpenAI 사용 한도/잔액을 확인해 주세요. ('+e.message+')');
+    else alert2('음성 인식 요청 실패: '+e.message);
+    l.drop=true;renderRows();return;
+  }
+  if(s!==sess){return}
+  if(!r){l.drop=true;renderRows();return}
+  alert2('');
+  const prevLine=lines.filter(x=>x!==l&&!x.pending&&!x.drop).pop();
+  l.pending=false;l.src=r.text;l.lang=r.lang;l.spk=assignSpeaker(s,r.lang,lp,prevLine);
+  renderRows();setSub(l);store.saveLine(s.sid,l);
+  s.updated=Date.now();s.count=lines.filter(x=>!x.pending&&!x.drop).length;
+  if(l.lang==='ko'||l.lang==='en'){if(!s.preview)s.preview=l.src.slice(0,60);store.saveMeta(s);return}
+  try{l.ko=await translate(l,s)}catch(e){l.ko='(번역 실패: '+e.message+')'}
+  if(!s.preview)s.preview=l.ko.slice(0,60);
+  renderRows();if(lines.filter(x=>!x.pending&&!x.drop).pop()===l)setSub(l);
+  store.saveLine(s.sid,l);store.saveMeta(s);
 }
 
 /* ---------- controls ---------- */
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-const LC={vi:'vi-VN',ko:'ko-KR',en:'en-US'};
-let rec=null,want=false;
-function makeRec(){
-  const r=new SR();r.lang=LC[lang];r.continuous=true;r.interimResults=true;
-  r.onstart=()=>{setState(true);$('#alert').hidden=true;keepAwake()};
-  r.onresult=e=>{
-    let part='';
-    for(let k=e.resultIndex;k<e.results.length;k++){const t=e.results[k][0].transcript;if(e.results[k].isFinal){buf+=(buf?' ':'')+t.trim();schedule()}else part+=t}
-    $('#live').textContent=part?'🎙 '+part:'';
-    if(part&&buf&&timer){clearTimeout(timer);timer=setTimeout(flush,1500)}
-  };
-  r.onerror=e=>{
-    if(e.error==='not-allowed'||e.error==='service-not-allowed'){want=false;msg('마이크 권한이 거부됐어요. 주소창의 자물쇠 아이콘에서 마이크를 허용해 주세요.')}
-    else if(e.error==='language-not-supported'){want=false;msg(LN[lang]+' 음성 인식을 이 브라우저에서 쓸 수 없어요.')}
-  };
-  r.onend=()=>{
-    flush();$('#live').textContent='';
-    if(want&&rec===r){setTimeout(()=>{if(want&&rec===r){try{r.start()}catch(e){}}},250);return}
-    setState(false);
-  };
-  return r;
-}
-function startRec(){
-  want=true;rec=makeRec();
-  try{rec.start();msg('말하면 문장마다 자동으로 기록·통역돼요. 회의 내내 켜 두세요.')}catch(e){msg('음성 인식을 시작하지 못했어요.')}
-}
-function stopRec(){want=false;const r=rec;rec=null;if(r){try{r.stop()}catch(e){}}flush();setState(false)}
-document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{
-  if(b.dataset.l===lang)return;
-  lang=b.dataset.l;document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));
-  if(want){const old=rec;rec=null;flush();if(old){try{old.abort()}catch(e){}}startRec()}
-  setState(want);
-}));
-$('#mic').addEventListener('click',()=>{if(!SR)return;want?stopRec():startRec()});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&want&&rec){try{rec.start()}catch(e){}}});
-$('#newBtn').addEventListener('click',()=>{newSession();msg(listening?'새 대화로 기록을 시작했어요.':'새 대화가 준비됐어요.')});
-$('#typeForm').addEventListener('submit',e=>{e.preventDefault();const v=$('#typeIn').value;$('#typeIn').value='';addLine(v)});
+function needKey(){const no=!cfg.key;$('#setup').hidden=!no;return no}
+$('#mic').addEventListener('click',async()=>{
+  if(listening){stopMic();msg('통역을 멈췄어요. 기록은 저장돼 있어요.');return}
+  if(needKey()){$('#setupKey').focus();return}
+  if(!navigator.mediaDevices?.getUserMedia){alert2('이 브라우저는 마이크를 쓸 수 없어요. https 주소인지 확인해 주세요.');return}
+  try{await startMic();setState(true);alert2('');keepAwake();msg('켜 두기만 하면 돼요. 말이 끊길 때마다 자동으로 통역돼요.')}
+  catch(e){stopMic();alert2(e.name==='NotAllowedError'?'마이크 권한이 거부됐어요. 주소창 옆 자물쇠 아이콘에서 마이크를 허용해 주세요.':'마이크를 열지 못했어요: '+e.message)}
+});
+$('#setupForm').addEventListener('submit',e=>{e.preventDefault();cfg.key=$('#setupKey').value.trim();saveCfg();$('#apiKey').value=cfg.key;if(!needKey())msg('저장됐어요. 이제 통역 시작을 누르세요.')});
+$('#newBtn').addEventListener('click',()=>{newSession();msg(listening?'새 회의로 기록을 시작했어요.':'새 회의가 준비됐어요.')});
 let fs=0;const setFs=()=>$('#stage').style.setProperty('--fs',`clamp(${22+fs*4}px,${4.6+fs*.8}vw,${44+fs*8}px)`);
 $('#fsUp').addEventListener('click',()=>{fs=Math.min(fs+1,4);setFs()});
 $('#fsDown').addEventListener('click',()=>{fs=Math.max(fs-1,-2);setFs()});
+const asText=()=>lines.filter(l=>!l.pending&&!l.drop).map(l=>{const n=spkOf(l.spk)?.name||'화자';return (l.lang==='ko'||l.lang==='en')?`[${fmtT(l.at)}] ${n}: ${l.src}`:`[${fmtT(l.at)}] ${n} (${LN[l.lang]||l.lang}): ${l.src}\n   → ${l.ko}`}).join('\n\n');
 $('#copyBtn').addEventListener('click',()=>{
-  const t=lines.map(l=>l.lang==='vi'?`[${fmtT(l.at)}] 🇻🇳 ${l.src}\n→ ${l.ko}`:`[${fmtT(l.at)}] (${LN[l.lang]}) ${l.src}`).join('\n\n');
-  navigator.clipboard.writeText(t).then(()=>$('#copyBtn').textContent='복사됨 ✓',()=>$('#copyBtn').textContent='복사 실패');
+  navigator.clipboard.writeText(asText()).then(()=>$('#copyBtn').textContent='복사됨 ✓',()=>$('#copyBtn').textContent='복사 실패');
   setTimeout(()=>$('#copyBtn').textContent='전체 복사',1800);
 });
+$('#dlBtn').addEventListener('click',()=>{
+  const name='회의통역_'+(sess?fmtD(sess.started).replace(/[.: ]/g,'-'):'빈회의')+'.txt';
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+asText()],{type:'text/plain;charset=utf-8'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+});
+let wl=null;
+function keepAwake(){try{if(!wl&&navigator.wakeLock)navigator.wakeLock.request('screen').then(w=>{wl=w;w.addEventListener('release',()=>wl=null)}).catch(()=>{})}catch(e){}}
+function releaseAwake(){try{wl&&wl.release()}catch(e){}wl=null}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&listening){keepAwake();if(ac&&ac.state!=='running')ac.resume().catch(()=>{})}});
 
-/* ---------- history drawer ---------- */
+/* ---------- drawer ---------- */
 function closeDrawer(){$('#drawer').classList.remove('open')}
 $('#closeD').addEventListener('click',closeDrawer);
 $('#drawer').addEventListener('click',e=>{if(e.target.id==='drawer')closeDrawer()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDrawer()});
 let sessCache=[];
-async function loadSessions(){
-  $('#sessList').innerHTML='<p class="empty">불러오는 중…</p>';
-  try{sessCache=await store.list()}catch(e){$('#sessList').innerHTML='<p class="empty">기록을 불러오지 못했어요.</p>';return}
-  $('#sessList').innerHTML=sessCache.length?sessCache.map((m,k)=>`<div class="sess${sess&&sess.sid===m.sid?' cur':''}"><button class="open" data-k="${k}"><b>${esc(fmtD(m.started))}</b><span>${esc((m.count||0)+'문장 · '+(m.preview||''))}</span></button><button class="del" data-k="${k}">삭제</button></div>`).join(''):'<p class="empty">저장된 대화가 없어요.</p>';
+function loadSessions(){
+  sessCache=store.list();
+  $('#sessList').innerHTML=sessCache.length?sessCache.map((m,k)=>`<div class="sess${sess&&sess.sid===m.sid?' cur':''}"><button class="open" data-k="${k}"><b>${esc(fmtD(m.started))}</b><span>${esc((m.count||0)+'문장 · '+(m.speakers||[]).map(x=>x.name).join(', ')+(m.preview?' · '+m.preview:''))}</span></button><button class="del" data-k="${k}">삭제</button></div>`).join(''):'<p class="empty">저장된 회의가 없어요.</p>';
 }
-$('#sessList').addEventListener('click',async e=>{
+$('#sessList').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const m=sessCache[+b.dataset.k];if(!m)return;
-  if(b.classList.contains('open'))return openSession(m);
+  if(b.classList.contains('open')){if(listening)stopMic();return openSession(m)}
   if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='확인';setTimeout(()=>{b.classList.remove('arm');b.textContent='삭제'},3000);return}
-  b.textContent='…';try{await store.del(m.sid)}catch(e){}
-  if(sess&&sess.sid===m.sid)newSession();loadSessions();
+  store.del(m.sid);if(sess&&sess.sid===m.sid)newSession();loadSessions();
 });
 $('#histBtn').addEventListener('click',()=>{$('#drawer').classList.add('open');loadSessions()});
-document.addEventListener('keydown',e=>{
-  if(e.key==='Escape')closeDrawer();
-  if(e.target.tagName==='INPUT')return;
-  const m={'1':'vi','2':'ko','3':'en'}[e.key];if(m)document.querySelector(`.seg button[data-l="${m}"]`).click();
-});
-let wl=null;function keepAwake(){try{if(!wl&&navigator.wakeLock)navigator.wakeLock.request('screen').then(w=>{wl=w;w.addEventListener('release',()=>wl=null)}).catch(()=>{})}catch(e){}}
+$('#apiKey').value=cfg.key;$('#sttModel').value=cfg.stt;$('#trModel').value=cfg.tr;$('#gap').value=cfg.gap;$('#sens').value=cfg.sens;
+$('#apiKey').addEventListener('change',e=>{cfg.key=e.target.value.trim();saveCfg();needKey()});
+$('#sttModel').addEventListener('change',e=>{cfg.stt=e.target.value.trim()||'whisper-1';saveCfg()});
+$('#trModel').addEventListener('change',e=>{cfg.tr=e.target.value.trim()||'gpt-4o-mini';saveCfg()});
+$('#gap').addEventListener('change',e=>{cfg.gap=Math.min(3,Math.max(0.3,+e.target.value||0.7));saveCfg()});
+$('#sens').addEventListener('input',e=>{cfg.sens=+e.target.value;saveCfg()});
+$('#gloss').value=cfg.gloss;
+$('#gloss').addEventListener('change',e=>{cfg.gloss=e.target.value;saveCfg()});
+$('#glossReset').addEventListener('click',()=>{cfg.gloss=DEF_GLOSS;$('#gloss').value=DEF_GLOSS;saveCfg()});
 
 /* ---------- start ---------- */
 renderRows();
-if(!SR){$('#mic').disabled=true;msg('이 브라우저는 음성 인식을 지원하지 않아요. Chrome(노트북·안드로이드) 또는 아이폰 Safari에서 열어 주세요. 입력창은 사용 가능해요.')}
-else msg('말하는 사람이 바뀌면 언어 버튼을 누르세요 (키보드 1·2·3). 회의 내내 켜 두면 돼요.');
-$('#storeNote').textContent='기록은 이 기기의 이 브라우저에만 저장돼요. 다른 기기로 옮기려면 파일로 저장하세요.';
-$('#eng').value=cfg.engine;$('#apiKey').value=cfg.key;
-const showKey=()=>$('#keyRow').hidden=$('#eng').value!=='claude';showKey();
-$('#eng').addEventListener('change',()=>{cfg.engine=$('#eng').value;saveCfg();showKey()});
-$('#apiKey').addEventListener('change',()=>{cfg.key=$('#apiKey').value.trim();saveCfg()});
-$('#dlBtn').addEventListener('click',()=>{
-  const t=lines.map(l=>l.lang==='vi'?`[${fmtT(l.at)}] 🇻🇳 ${l.src}\n→ ${l.ko}`:`[${fmtT(l.at)}] (${LN[l.lang]}) ${l.src}`).join('\n\n');
-  const name='회의통역_'+(sess?fmtD(sess.started).replace(/[.: ]/g,'-'):'빈대화')+'.txt';
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+t],{type:'text/plain;charset=utf-8'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
-});
+if(!needKey())msg('통역 시작을 누르고 휴대폰/노트북을 회의 테이블 가운데에 두세요.');
 }
 </script>
 </body>
