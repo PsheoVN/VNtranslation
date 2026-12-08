@@ -47,7 +47,7 @@ button,input,textarea{font:inherit}button{cursor:pointer}
 <section class="stage" id="stage" aria-live="polite">
   <div class="st"><span id="stTxt"><span class="dot"></span>대기 중</span><span id="sessName"></span></div>
   <div id="who"></div>
-  <div id="ko"><span class="hint">통역 시작을 누르고 켜 두세요. 베트남어만 골라서 한국어 자막으로 보여 주고, 한국어·영어는 무시해요.</span></div>
+  <div id="ko"><span class="hint">통역 시작을 누르고 켜 두세요. 베트남어만 골라서 한국어 자막으로 보여 주고, 영어는 걸러내요.</span></div>
   <div id="src"></div>
   <div class="meter"><i id="lvl"></i></div>
   <div id="live"></div>
@@ -112,7 +112,9 @@ button,input,textarea{font:inherit}button{cursor:pointer}
   <p class="msg" style="text-align:left;margin:0 0 10px">기록은 이 기기의 이 브라우저에만 저장돼요. 다른 기기로 옮기려면 파일로 저장하세요.</p>
   <div id="sessList"><p class="empty">불러오는 중…</p></div>
   <h2 style="margin-top:22px">설정</h2>
-  <label class="set">한국어·영어 걸러내기 강도<input id="filt" type="range" min="0" max="0.8" step="0.05"><small>오른쪽으로 갈수록 한국어·영어를 더 많이 걸러내요. 베트남어 문장까지 빠지면 왼쪽으로 옮기세요.</small></label>
+  <label class="set">문장 끊는 쉼 (초)<input id="pause" type="number" min="0.4" max="3" step="0.1" style="padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:16px;min-height:44px"><small>말이 이만큼 멈추면 한 줄로 끊어서 번역해요.</small></label>
+  <label class="set">한 줄 최대 단어 수<input id="maxw" type="number" min="8" max="60" step="1" style="padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:16px;min-height:44px"><small>쉬지 않고 길게 말해도 이 단어 수가 되면 잘라서 바로 번역해요.</small></label>
+  <label class="set">영어 걸러내기<input id="filt" type="range" min="0" max="0.8" step="0.05" style="padding:0;min-height:30px"><small>맨 왼쪽은 끔(전부 기록)이에요. 영어 문장이 자막에 섞이면 오른쪽으로 옮기세요.</small></label>
   <label class="set chk"><input id="spkOn" type="checkbox"> 목소리로 화자 구분 (노트북 권장)</label>
   <label class="set">화자 구분 민감도<input id="sens" type="range" min="0.06" max="0.3" step="0.01"><small>왼쪽으로 갈수록 목소리를 더 잘게 나눠요. 일부 안드로이드폰에서 화자 구분을 켜면 음성 인식이 멈출 수 있는데, 그럴 땐 끄세요.</small></label>
   <label class="set">업계 용어집 (베트남어 = 한국어)<textarea id="gloss" rows="12"></textarea><small>축산 사료 업계 용어가 기본으로 들어 있어요. "베트남어, 같은 뜻 다른 말 = 한국어" 형식으로 한 줄에 하나씩 적으세요. 지명은 뒤에 (지명)을 붙이면 뜻을 번역하지 않아요.</small><button class="chip" id="glossReset" type="button" style="justify-self:start">기본 용어집으로 되돌리기</button></label>
@@ -130,8 +132,8 @@ const MOBILE=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 const DEF_GLOSS="cám, thức ăn chăn nuôi, thức ăn = 사료\ncám gà, thức ăn gà = 닭 사료\ncám heo, thức ăn heo = 돼지 사료\ncám vịt = 오리 사료\ncám hỗn hợp = 배합사료\ncám đậm đặc = 농축사료\ncám viên = 펠렛 사료\ncám bột = 가루 사료\npremix = 프리믹스\nnguyên liệu = 원료\nbắp = 옥수수\nkhô đậu nành = 대두박\nheo nái = 모돈\nheo thịt = 비육돈\nheo con = 자돈\nheo cai sữa = 이유자돈\nheo đực giống = 종모돈\ngà thịt = 육계\ngà đẻ = 산란계\ngà ta, gà màu = 토종닭\nthủy sản = 수산\nđại lý cấp 1 = 1차 대리점\nđại lý cấp 2 = 2차 대리점\nđại lý = 대리점\ntrang trại = 농장\ngia trại = 소규모 농장\nnông hộ = 농가\ntổng đàn = 사육두수\ncon giống = 종축\nnhập chuồng, thả nuôi = 입식\nxuất chuồng = 출하\ntăng trọng = 증체\nhệ số chuyển hóa thức ăn = 사료요구율(FCR)\ntỷ lệ chết, tỷ lệ hao hụt = 폐사율\nhao hụt = 폐사\ndịch tả heo châu Phi = 아프리카돼지열병(ASF)\nthuốc thú y = 동물약품\nnhân viên kỹ thuật = 기술 담당\nchiết khấu = 리베이트\ncông nợ = 미수금\nsản lượng = 판매 물량\ntấn = 톤\nChợ Gạo = 쩌가오(지명)\nGiồng Trôm = 종쫌(지명)\nTiền Giang = 띠엔장(지명)\nBến Tre = 벤째(지명)";
 
 /* ---------- settings ---------- */
-const CFG_K='vk_interp_cfg5';
-let cfg={sens:0.14,gloss:DEF_GLOSS,spk:!MOBILE,filt:0.35};
+const CFG_K='vk_interp_cfg6';
+let cfg={sens:0.14,gloss:DEF_GLOSS,spk:!MOBILE,filt:0.3,pause:0.9,maxw:22};
 try{cfg={...cfg,...JSON.parse(localStorage.getItem(CFG_K)||'{}')}}catch(e){}
 const saveCfg=()=>{try{localStorage.setItem(CFG_K,JSON.stringify(cfg))}catch(e){}};
 
@@ -176,7 +178,7 @@ const spkOf=id=>(sess?.speakers||[]).find(s=>s.id===id);
 
 /* ---------- rendering ---------- */
 function setSub(l){
-  if(!l){$('#who').textContent='';$('#ko').innerHTML='<span class="hint">통역 시작을 누르고 켜 두세요. 베트남어만 골라서 한국어 자막으로 보여 주고, 한국어·영어는 무시해요.</span>';$('#src').textContent='';return}
+  if(!l){$('#who').textContent='';$('#ko').innerHTML='<span class="hint">통역 시작을 누르고 켜 두세요. 베트남어만 골라서 한국어 자막으로 보여 주고, 영어는 걸러내요.</span>';$('#src').textContent='';return}
   const sp=spkOf(l.spk);$('#who').textContent=sp?sp.name:'';
   $('#ko').textContent=l.ko||'통역 중…';$('#src').textContent=l.src;
 }
@@ -232,7 +234,7 @@ function pitchFrame(x,rate){
   let e=0;for(let i=0;i<W;i++)e+=f[i]*f[i];
   let best=0,lag=0;
   for(let L=lo;L<=hi;L++){let c=0;for(let i=0;i<W;i++)c+=f[i]*f[i+L];c/=e;if(c>best){best=c;lag=L}}
-  if(best>0.45)pitches.push({t:Date.now(),p:Math.log(sr/lag)});
+  if(best>0.45){pitches.push({t:Date.now(),p:Math.log(sr/lag)});voiceChange()}
   if(pitches.length>600)pitches.splice(0,200);
 }
 async function startPitch(){
@@ -251,6 +253,14 @@ function stopPitch(){
   try{ac&&ac.close()}catch(e){}
   ac=stream=proc=srcNode=null;$('#lvl').style.width='0';
 }
+function med(a){if(a.length<5)return null;const b=a.slice().sort((x,y)=>x-y);return b[b.length>>1]}
+function voiceChange(){
+  const now=Date.now();if(now-lastCut<1500||!curWords.length||curWords.length<=doneW)return;
+  const recent=pitches.filter(x=>now-x.t<900).map(x=>x.p);
+  const before=pitches.filter(x=>x.t>=lastCut&&now-x.t>=900&&now-x.t<6000).map(x=>x.p);
+  const a=med(recent),b=med(before);
+  if(a!=null&&b!=null&&Math.abs(a-b)>cfg.sens*1.3)commit();      // a different voice started: new line
+}
 function pitchSince(t0){
   const ps=pitches.filter(x=>x.t>=t0).map(x=>x.p).sort((a,b)=>a-b);
   return ps.length>=3?ps[ps.length>>1]:null;
@@ -268,14 +278,12 @@ function assignSpeaker(s,lp,prevLine){
 /* ---------- is this Vietnamese? (drop Korean / English) ---------- */
 const VI_CH=/[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹáàãéèíìóòõúùýỳ]/i;
 const VI_COMMON=/^(và|là|của|có|không|em|anh|chị|cái|thì|mà|này|đó|được|cho|với|người|năm|nay|làm|đi|về|ra|vô|rồi|nha|nhé|ạ|ừ|dạ|vâng|ok|heo|gà|cám)$/i;
-function isVietnamese(text,conf){
+function isVietnamese(text){
   const t=text.trim();if(!t)return false;
-  if(/[가-힣]/.test(t))return false;                // Hangul
+  if(/[\uac00-\ud7a3]/.test(t))return false;                       // Hangul
+  if(cfg.filt<=0)return true;
   const w=t.split(/\s+/),vi=w.filter(x=>VI_CH.test(x)||VI_COMMON.test(x)).length;
-  const ratio=vi/w.length;
-  if(ratio<0.3)return false;                                  // mostly English / noise
-  if(conf>0&&conf<cfg.filt&&ratio<0.6)return false;            // low-confidence gibberish (Korean heard as Vietnamese)
-  if(conf>0&&conf<cfg.filt*0.6)return false;
+  if(w.length>=4&&vi/w.length<cfg.filt*0.5)return false;           // clearly English
   return true;
 }
 
@@ -293,11 +301,10 @@ async function translate(src){
 
 /* ---------- finished phrase -> log ---------- */
 let lastFinalT=Date.now(),ignored=0;
-async function onPhrase(text,conf){
+async function onPhrase(text){
   const t0=lastFinalT;lastFinalT=Date.now();
   text=text.trim();
-  if(!isVietnamese(text,conf)){ignored++;$('#live').textContent='(한국어·영어 무시됨)';return}
-  $('#live').textContent='';
+  if(!isVietnamese(text)){ignored++;return}
   const s=ensureSession();
   const prevLine=lines[lines.length-1];
   const l={id:'l'+Date.now()+Math.random().toString(36).slice(2,6),i:lines.length,at:Date.now(),src:text,ko:''};
@@ -318,21 +325,51 @@ function setState(){
   $('#stTxt').innerHTML='<span class="dot"></span>'+(want?'🇻🇳 베트남어 듣는 중':'대기 중');
   if(!want)$('#live').textContent='';
 }
+/* We cut phrases ourselves: phones rarely send "final" until stopped.
+   A phrase is committed when the words stop changing for a short pause,
+   when it gets too long, when the voice changes, or when the browser finalises it. */
+let doneW=0,curWords=[],cutTimer=null,lastCut=0;
+const BREAK=new Set(['thì','mà','nhưng','và','còn','nên','để','rồi','vì','nếu','khi','sau','tại','cho','với','là']);
+function commit(n){
+  clearTimeout(cutTimer);cutTimer=null;
+  let pend=curWords.slice(doneW);
+  if(!pend.length)return;
+  if(n&&n<pend.length)pend=pend.slice(0,n);
+  doneW+=pend.length;lastCut=Date.now();
+  onPhrase(pend.join(' '));
+  const rest=curWords.slice(doneW);$('#live').textContent=rest.length?'🗣 '+rest.join(' '):'';
+}
 function startRec(){
-  const r=new SR();r.lang='vi-VN';r.continuous=true;r.interimResults=true;r.maxAlternatives=1;
+  const r=new SR();r.lang='vi-VN';r.continuous=true;r.interimResults=true;r.maxAlternatives=1;r._n=0;
+  doneW=0;curWords=[];
   r.onresult=e=>{
-    let part='';
-    for(let k=e.resultIndex;k<e.results.length;k++){
-      const a=e.results[k][0];
-      if(e.results[k].isFinal)onPhrase(a.transcript,a.confidence||0);else part+=a.transcript;
+    if(rec!==r)return;
+    let full='',allFinal=true;
+    for(let k=0;k<e.results.length;k++){full+=' '+e.results[k][0].transcript;if(!e.results[k].isFinal)allFinal=false}
+    if(e.results.length<r._n)doneW=0;r._n=e.results.length;     // browser reset its list
+    curWords=full.trim().split(/\s+/).filter(Boolean);
+    if(doneW>curWords.length)doneW=0;
+    const head=curWords.slice(0,3).map(w=>w.toLowerCase());
+    if(doneW&&r._head&&!head.some(w=>r._head.includes(w)))doneW=0;   // list was replaced, not extended
+    r._head=head;
+    const pend=curWords.slice(doneW);
+    $('#live').textContent=pend.length?'🗣 '+pend.join(' '):'';
+    if(!pend.length)return;
+    if(allFinal){commit()}
+    else if(pend.length>=cfg.maxw){
+      // long run-on: cut before a linking word near the end so the phrase stays whole
+      let cut=pend.length;for(let k=pend.length-1;k>=Math.floor(cfg.maxw*0.5);k--){if(BREAK.has(pend[k].toLowerCase())){cut=k;break}}
+      commit(cut);
+      if(curWords.length>doneW){clearTimeout(cutTimer);cutTimer=setTimeout(commit,cfg.pause*1000)}
     }
-    if(part)$('#live').textContent='🗣 '+part;
+    else{clearTimeout(cutTimer);cutTimer=setTimeout(commit,cfg.pause*1000)}
+    if(curWords.length>160&&allFinal){try{r.stop()}catch(err){}}   // keep sessions short so phones stay responsive
   };
   r.onerror=e=>{
     if(e.error==='not-allowed'||e.error==='service-not-allowed'){want=false;alert2('마이크 권한이 거부됐어요. 주소창 옆 자물쇠 아이콘에서 마이크를 허용해 주세요.');setState()}
     else if(e.error==='language-not-supported'){want=false;alert2('이 브라우저는 베트남어 음성 인식을 지원하지 않아요. Chrome으로 열어 주세요.');setState()}
   };
-  r.onend=()=>{if(rec!==r)return;rec=null;if(want)setTimeout(()=>{if(want&&!rec)startRec()},150)};
+  r.onend=()=>{if(rec!==r)return;commit();rec=null;if(want)setTimeout(()=>{if(want&&!rec)startRec()},120)};
   rec=r;
   try{r.start()}catch(e){rec=null}
 }
@@ -340,7 +377,7 @@ setInterval(()=>{if(want&&!rec)startRec()},4000);   // Chrome sometimes stops si
 
 $('#mic').addEventListener('click',()=>{
   if(!SR)return;
-  if(want){want=false;const r=rec;rec=null;if(r){try{r.stop()}catch(e){}}stopPitch();releaseAwake();setState();msg('통역을 멈췄어요. 기록은 저장돼 있어요.');return}
+  if(want){want=false;commit();const r=rec;rec=null;if(r){try{r.stop()}catch(e){}}stopPitch();releaseAwake();setState();msg('통역을 멈췄어요. 기록은 저장돼 있어요.');return}
   want=true;alert2('');lastFinalT=Date.now();startRec();startPitch();keepAwake();setState();
   msg('켜 두기만 하면 돼요. 베트남어가 들리면 문장마다 자동으로 통역돼요.');
 });
@@ -382,6 +419,9 @@ $('#histBtn').addEventListener('click',()=>{$('#drawer').classList.add('open');l
 $('#sens').value=cfg.sens;$('#gloss').value=cfg.gloss;$('#spkOn').checked=cfg.spk;$('#filt').value=cfg.filt;
 $('#sens').addEventListener('input',e=>{cfg.sens=+e.target.value;saveCfg()});
 $('#filt').addEventListener('input',e=>{cfg.filt=+e.target.value;saveCfg()});
+$('#pause').value=cfg.pause;$('#maxw').value=cfg.maxw;
+$('#pause').addEventListener('change',e=>{cfg.pause=Math.min(3,Math.max(0.4,+e.target.value||0.9));saveCfg()});
+$('#maxw').addEventListener('change',e=>{cfg.maxw=Math.min(60,Math.max(8,Math.round(+e.target.value)||22));saveCfg()});
 $('#spkOn').addEventListener('change',e=>{cfg.spk=e.target.checked;saveCfg();if(want){cfg.spk?startPitch():stopPitch()}});
 $('#gloss').addEventListener('change',e=>{cfg.gloss=e.target.value;saveCfg();buildGloss()});
 $('#glossReset').addEventListener('click',()=>{cfg.gloss=DEF_GLOSS;$('#gloss').value=DEF_GLOSS;saveCfg();buildGloss()});
