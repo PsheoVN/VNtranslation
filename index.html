@@ -329,10 +329,11 @@ body.onhome .app{position:relative;z-index:1}
 .hIcons button{width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.8);font-size:19px;box-shadow:var(--sh);padding:0}
 .hGear{display:none}
 .homeWrap.pigA{padding-bottom:0}
-.homeWrap.pigA .pigBg{position:fixed;right:-16vw;bottom:-14vh;width:min(84vw,470px)}
-@media (min-width:700px){.homeWrap.pigA .pigBg{right:2vw;bottom:2vh;width:min(48vw,500px)}}
+.homeWrap.pigA .pigBg{position:fixed;right:-40vw;top:calc(178px + env(safe-area-inset-top));bottom:auto;width:min(100vw,500px)}
+@media (min-width:700px){.homeWrap.pigA .pigBg{top:auto;right:2vw;bottom:2vh;width:min(48vw,500px)}}
 @media (min-width:700px) and (max-height:760px){.homeWrap.pigA .pigBg{width:min(32vw,46vh)}}
-.homeWrap.pigA>.copy{position:static;max-width:none;text-align:center;margin-top:18px}
+.homeWrap.pigA>.copy{position:fixed;left:10px;bottom:8px;max-width:34%;text-align:left;font-size:10.5px;margin:0}
+@media (min-width:700px){.homeWrap.pigA>.copy{position:static;max-width:none;text-align:center;margin-top:18px;font-size:12px}}
 .ringRow{position:relative;width:150px;margin:16px auto 4px}
 .ringRow .ring{margin:0 auto}
 .homeWrap.pigB{padding-bottom:40px}
@@ -4919,7 +4920,11 @@ function loadVoices(){
   var vs=speechSynthesis.getVoices()||[];
   viVoice=vs.filter(function(v){return v.voiceURI===S.voice;})[0]||vs.filter(function(v){return /^vi/i.test(v.lang);})[0]||null;
 }
-if('speechSynthesis' in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices;}
+if('speechSynthesis' in window){loadVoices();try{speechSynthesis.addEventListener('voiceschanged',loadVoices);}catch(e){speechSynthesis.onvoiceschanged=loadVoices;}setTimeout(loadVoices,500);setTimeout(loadVoices,2000);}
+/* 아이폰·아이패드: 첫 터치 때 음성 엔진을 깨워 둔다 (안 하면 첫 재생이 막힐 수 있음) */
+var ssUnlocked=false;
+function unlockSpeech(){if(ssUnlocked||!('speechSynthesis' in window))return;ssUnlocked=true;loadVoices();try{var u=new SpeechSynthesisUtterance(' ');u.volume=0;u.lang='vi-VN';speechSynthesis.speak(u);}catch(e){}}
+document.addEventListener('touchend',unlockSpeech,{once:true,passive:true});document.addEventListener('click',unlockSpeech,{once:true});
 var curAudio=null;
 function speak(text,rate){
   rate=rate||curRate();text=plain(text);
@@ -4927,6 +4932,7 @@ function speak(text,rate){
   return new Promise(function(res){
     var fin=false;function done(){if(fin)return;fin=true;status('');res();}
     var hasSS='speechSynthesis' in window;
+    if(hasSS&&!viVoice)loadVoices();
     var device=S.engine==='device'||(S.engine==='auto'&&viVoice);
     if(device&&hasSS){deviceSpeak(text,rate,done);return;}
     onlineSpeak(text,rate,done,function(){
@@ -4936,8 +4942,12 @@ function speak(text,rate){
   });
 }
 function deviceSpeak(text,rate,done){
-  try{speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(text);u.lang='vi-VN';if(viVoice)u.voice=viVoice;u.rate=rate;
-  u.onend=done;u.onerror=done;speechSynthesis.speak(u);setTimeout(done,4000+text.length*180/rate);}catch(e){done();}
+  try{var ss=speechSynthesis,busy=ss.speaking||ss.pending;
+    var u=new SpeechSynthesisUtterance(text);u.lang='vi-VN';if(viVoice)u.voice=viVoice;u.rate=rate;
+    u.onend=done;u.onerror=function(e){if(e&&e.error&&e.error!=='interrupted'&&e.error!=='canceled')toast('⚠️ 음성 재생 오류: '+e.error+' · 설정 › 음성 테스트로 확인해 주세요','err');done();};
+    var go=function(){try{ss.resume();}catch(e){}ss.speak(u);};
+    if(busy){ss.cancel();setTimeout(go,60);}else go();   /* 크롬: cancel 직후 바로 speak하면 소리가 안 나는 버그 */
+    setTimeout(done,4000+text.length*180/rate);}catch(e){done();}
 }
 function onlineSpeak(text,rate,done,fail){
   var failed=false;function f(){if(failed)return;failed=true;fail();}

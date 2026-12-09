@@ -251,7 +251,7 @@ service cloud.firestore {
 
 ## 11. 배포와 기술 조건
 
-- **배포:** GitHub Pages(`https://psheovn.github.io/vnlanguage100/`). 마이크는 https에서만 동작한다.
+- **배포:** GitHub Pages(`https://psheovn.github.io/VNtranslation/`). 마이크는 https에서만 동작한다.
 - **구글 사이트:** HTML 코드 삽입으로도 쓸 수 있게 한다. 다만 임베드 안에서는 마이크와 로그인이 제한될 수 있다. 미리보기와 게시 후 주소가 달라 저장소가 분리될 수 있으니 백업 코드로 옮긴다.
 - **단일 HTML:** 외부 라이브러리는 필요할 때만 CDN에서 불러온다(Tesseract.js, Firebase SDK).
 - **정규식 lookbehind 금지:** `(?<=`, `(?<!`를 쓰면 구형 아이폰 사파리에서 스크립트 전체가 멈춘다.
