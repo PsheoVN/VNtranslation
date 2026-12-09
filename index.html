@@ -270,6 +270,18 @@ body.onhome .pigBg{animation:hop 2.6s ease-in-out infinite}
 .homeWrap>*:not(.pigBg){position:relative;z-index:1}
 .homeWrap>.copy{position:absolute;left:4px;bottom:8px;margin:0;text-align:left;max-width:48%;font-size:11px}
 html.onhome{background:#ffd43b}
+/* 문장 구조 */
+.struct{display:none;margin:6px 0 2px;padding:8px 8px 6px;background:#fffbea;border:1px dashed #f0d98a;border-radius:10px}
+.struct.open{display:block}
+.scRow{display:flex;flex-wrap:wrap;gap:4px 6px}
+.sc{display:inline-flex;flex-direction:column;align-items:center;padding:2px 6px;border-radius:8px;background:#fff;border:1px solid #f3e6bd;min-width:0}
+.sc b{font-size:15px;font-weight:600;color:#2c2208;white-space:nowrap}
+.sc i{font-style:normal;font-size:11.5px;color:#8a6a10;white-space:nowrap}
+.spRow{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.pchip{border:1px solid #d9c6ff;background:#f6f0ff;color:#4b2a8a;border-radius:99px;padding:3px 9px;font-size:12.5px;text-align:left}
+.pchip b{color:#3b1f73}
+body.hideko .struct .sc i{visibility:visible}
+
 /* ===== 테마 통일 v4: 노랑(기본) · 빨강(테스트) · 초록(성과) ===== */
 :root{--bg:#fff8e1;--line:#f0e2b8;--ink:#2c2208;--muted:#7a6a45;--gold:#ffc928}
 header.top{background:linear-gradient(135deg,#ffe772 0%,#ffd23f 55%,#ffc21f 100%);color:#3b2a05;box-shadow:0 2px 10px rgba(150,100,0,.18)}
@@ -4795,7 +4807,7 @@ var KEY='vn100_state_v1',memOnly=false;
 function load(){try{return JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){memOnly=true;return null;}}
 var S=load()||{};
 function normState(){
-  var d={start:null,done:{},studied:{},srs:{},tests:{},fav:[],pron:{},act:{},rate:0.9,voice:'',engine:'auto',showKo:true,revDir:'vk',custom:[],ulex:{},hideRep:false,psrs:{},checks:{},tone:{},num:{n:0,ok:0,t:{}},drillLog:[],pronLog:[],autoRate:true,catchup:false,drillSeed:0,areas:null,font:'m',dscore:{},dayAreas:{}};
+  var d={start:null,done:{},studied:{},srs:{},tests:{},fav:[],pron:{},act:{},rate:0.9,voice:'',engine:'auto',showKo:true,revDir:'vk',custom:[],ulex:{},hideRep:false,psrs:{},checks:{},tone:{},num:{n:0,ok:0,t:{}},drillLog:[],pronLog:[],autoRate:true,catchup:false,drillSeed:0,areas:null,font:'m',dscore:{},dayAreas:{},structMode:'auto'};
   Object.keys(d).forEach(function(k){if(S[k]===undefined||S[k]===null&&k!=='start')S[k]=d[k];});
   var ns={};Object.keys(S.srs).forEach(function(k){ns[k.replace(/_/g,' ')]=S.srs[k];});S.srs=ns;
 }
@@ -5103,6 +5115,29 @@ function chips(vi){
     return esc(u.lead)+'<span class="w'+(lookup(u.key)?'':' unk')+'" data-k="'+esc(u.key)+'" tabindex="0">'+esc(u.disp)+'</span>'+esc(u.trail);
   }).join(' ');
 }
+/* ================= 문장 구조 (어순대로 끊고 짧은 뜻 + 패턴) ================= */
+var FUNC={'đã':'(과거)','đang':'(~하는 중)','sẽ':'(미래)','rồi':'이미·~했어요','nhé':'~요(권유)','nha':'~요','ạ':'(존칭)','à':'~요?(확인)','hả':'~요?','nhỉ':'~죠?',
+ 'mà':'~잖아요','thì':'~면/는','là':'~이다','của':'~의','cho':'~에게/주다','với':'~와/에게','ở':'~에서','từ':'~부터','đến':'~까지/오다','để':'~하려고','vì':'~때문에',
+ 'nên':'그래서/~해야','nếu':'만약','khi':'~할 때','nhưng':'하지만','và':'그리고','hay':'또는/잘','hoặc':'또는','bị':'(나쁜 일)당하다','phải':'~해야','muốn':'~하고 싶다',
+ 'cần':'필요하다','có thể':'~할 수 있다','nhiều':'많이','lắm':'매우','rất':'매우','quá':'너무','hơn':'더','nhất':'가장','cũng':'~도','vẫn':'여전히','đều':'모두',
+ 'mấy':'몇','bao nhiêu':'얼마','gì':'무엇','ai':'누구','đâu':'어디','nào':'어느','sao':'왜/어때','này':'이','đó':'그','kia':'저','ấy':'그',
+ 'anh':'형/당신(남)','chị':'누나/당신(여)','em':'저/너','tôi':'나','mình':'우리/나','họ':'그들','bạn':'친구/너','ơi':'(부름)','vậy':'그럼/그렇게','hãy':'~하세요',
+ 'đừng':'~하지 마','thôi':'~만/그만','lại':'다시','luôn':'항상/바로','chỉ':'~만','những':'(여러)','các':'(복수)','mỗi':'매','con':'아이/(마리)','cái':'(개)','được':'되다/~할 수 있다',
+ 'có':'있다/(강조)','không':'안/아니','chưa':'아직 안','đi':'가다/~하자','dạ':'네(공손)','vâng':'네','ừ':'응'};
+function shortGloss(k,last,q){
+  if(q&&last){if(k==='không')return '?(의문)';if(k==='chưa')return '?(했어요?)';if(k==='được không')return '돼요?';}
+  if(FUNC[k])return FUNC[k];
+  var d=lookup(k);if(!d)return '';
+  var m=d.m.replace(/^①\s*/,'').split('②')[0].split(/[,;/(·]/)[0].trim();
+  return m.length>12?m.slice(0,11)+'…':m;
+}
+function structHtml(s){
+  var us=units(s.vi),ks=us.filter(function(u){return u.key;}),q=/\?\s*$/.test(plain(s.vi));
+  var cols=ks.map(function(u,i){return '<span class="sc"><b>'+esc(u.disp)+'</b><i>'+esc(shortGloss(u.key,i===ks.length-1,q))+'</i></span>';}).join('');
+  var ps=sentPats(s);
+  return '<div class="scRow">'+cols+'</div>'+(ps.length?'<div class="spRow">'+ps.slice(0,3).map(function(p){return '<button class="pchip" data-sp="'+p.id+'">📐 <b>'+esc(p.name)+'</b> '+esc(p.ko)+'</button>';}).join('')+'</div>':'');
+}
+function structOpen(s){return S.structMode==='on'||(S.structMode!=='off'&&s.day&&s.day<=30);}
 function sentBlock(s,opt){
   opt=opt||{};
   var fav=S.fav.indexOf(s.id)>=0,ps=S.pron[s.id];
@@ -5111,10 +5146,12 @@ function sentBlock(s,opt){
     '<div class="who"><span>'+who+'</span>'+(opt.showDay?'<a href="#" data-goday="'+s.day+'">Day '+s.day+'</a>':'')+(ps!=null?'<span class="pb">🎤 최고 '+ps+'점</span>':'')+'</div>'+
     '<div class="vi">'+chips(s.vi)+'</div>'+
     '<div class="ko">'+esc(s.ko||'(번역 없음)')+'</div>'+
+    '<div class="struct'+(structOpen(s)?' open':'')+'">'+(structOpen(s)?structHtml(s):'')+'</div>'+
     (s.reply?'<div class="cover" data-reveal>🤔 먼저 대답을 소리 내어 말해 보세요 · 탭하면 답변 보기</div>':'')+
     '<div class="acts">'+
       '<button class="btn sm" data-act="play">🔊 듣기</button>'+
       '<button class="btn sm" data-act="slow">🐢 천천히</button>'+
+      '<button class="btn sm" data-act="struct">🧩 구조</button>'+
       '<button class="btn sm" data-act="pron">🎤 발음 체크</button>'+
       '<button class="btn sm" data-act="rec">⏺ 녹음</button>'+
       '<button class="btn sm" data-act="fav" title="즐겨찾기">'+(fav?'⭐':'☆')+'</button>'+
@@ -5206,6 +5243,7 @@ document.addEventListener('click',function(e){
   var ko=e.target.closest('.ko');if(ko&&document.body.classList.contains('hideko')){ko.classList.toggle('show');return;}
   var gd=e.target.closest('[data-goday]');if(gd&&!e.target.closest('#sheet')){e.preventDefault();viewDay=+gd.dataset.goday;go('today');return;}
   var sy=e.target.closest('[data-say]');if(sy&&!e.target.closest('#sheet')){speak(sy.dataset.say,sy.dataset.rate?+sy.dataset.rate:undefined);return;}
+  var spb=e.target.closest('[data-sp]');if(spb){var pp=patById(spb.dataset.sp);if(pp)openSheet('<button class="x" aria-label="닫기">✕</button><h2>📐 문장 패턴</h2>'+patCard(pp,courseMax()));return;}
   var b=e.target.closest('[data-act]');if(!b)return;
   if(b.dataset.act==='popout'){popout();return;}
   var box=b.closest('.sent');if(!box)return;
@@ -5214,6 +5252,7 @@ document.addEventListener('click',function(e){
     case 'play':speak(s.vi);markAct('l',s.id);save();refreshMission();break;
     case 'slow':speak(s.vi,Math.max(0.5,S.rate-0.35));markAct('l',s.id);save();refreshMission();break;
     case 'pron':pronCheck(s.vi,res,b,s.id);break;
+    case 'struct':var st=$('.struct',box);if(st.classList.contains('open')){st.classList.remove('open');}else{if(!st.innerHTML)st.innerHTML=structHtml(s);st.classList.add('open');}break;
     case 'rec':toggleRec(s.vi,res,b);break;
     case 'fav':var i=S.fav.indexOf(s.id);if(i>=0)S.fav.splice(i,1);else S.fav.push(s.id);save();b.textContent=i>=0?'☆':'⭐';toast(i>=0?'즐겨찾기 해제':'⭐ 즐겨찾기에 추가했어요');break;
     case 'del':delCustom(s.id);break;
@@ -6094,6 +6133,7 @@ function rMore(){
     '<div class="h3">음성 엔진</div><select id="eng"><option value="auto">자동 (기기 베트남어 음성 우선 → 없으면 온라인)</option><option value="device">기기 음성만</option><option value="online">온라인 음성(구글)만</option></select>'+
     '<div class="h3">기기 음성 선택</div><select id="vs"></select><div class="sub" id="vsInfo"></div>'+
     '<div class="row mt"><button class="btn" data-say="Xin chào, tôi đang học tiếng Việt.">🔊 음성 테스트</button></div>'+
+    '<div class="h3">🧩 문장 구조 보기</div><select id="optSt"><option value="auto">자동 (Day 1~30은 펼쳐 두기)</option><option value="on">항상 펼치기</option><option value="off">접어 두기 (🧩 버튼으로 보기)</option></select><div class="sub">문장을 어순대로 끊어 짧은 뜻과 문장 패턴을 보여 줘요.</div>'+
     '<div class="h3">표시</div><label class="row"><input type="checkbox" id="optKo" '+(S.showKo?'checked':'')+'> 한국어 해석 기본 표시</label><label class="row"><input type="checkbox" id="optRep" '+(S.hideRep?'checked':'')+'> 답변 가리기(질문 듣고 먼저 대답해 보기)</label>'+
     '<div class="h3">☁️ 구글 로그인 · 기기 간 동기화</div><div class="fbBox" style="text-align:center"></div>'+
     '<div class="h3">새 창 / 백업</div><div class="row"><button class="btn" data-act="popout">↗ 새 창(전체 화면)에서 열기</button></div>'+
@@ -6134,6 +6174,7 @@ function rMore(){
     $s('#vsInfo').innerHTML=vi.length?'기기에 베트남어 음성 '+vi.length+'개가 있어요 ✓':'⚠️ 이 기기에는 베트남어 음성이 없어 온라인 음성을 써요. 기기 설정에서 베트남어 음성을 추가하면 더 안정적이에요 (윈도우: 설정›시간 및 언어›음성 / 안드로이드: Google 음성 서비스›베트남어 / 아이폰: 손쉬운 사용›음성 콘텐츠›음성›베트남어).';}
   fillV();if('speechSynthesis' in window)setTimeout(fillV,800);
   $s('#vs').onchange=function(){S.voice=this.value;save();loadVoices();};
+  $s('#optSt').value=S.structMode||'auto';$s('#optSt').onchange=function(){S.structMode=this.value;save();toast('🧩 문장 구조: '+this.options[this.selectedIndex].text,'ok');};
   $s('#optKo').onchange=function(){S.showKo=this.checked;save();applyPrefs();};
   $s('#optRep').onchange=function(){S.hideRep=this.checked;save();applyPrefs();};
   $s('#optAR').onchange=function(){S.autoRate=this.checked;save();};
